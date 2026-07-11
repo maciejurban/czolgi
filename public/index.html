@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Tank 1990 — Ekstraklasa ONLINE</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#111; color:#e8e8e8; min-height:100vh; font-family:'Press Start 2P', monospace;
+    display:flex; flex-direction:column; align-items:center; padding:16px; gap:14px; user-select:none; -webkit-user-select:none; }
+  h1 { font-size:16px; color:#f2c500; text-align:center; line-height:1.6; margin-top:8px; }
+  h1 span { color:#888; display:block; font-size:9px; margin-top:6px; }
+  .panel { width:100%; max-width:620px; }
+  .label { font-size:10px; color:#888; margin:14px 0 8px; }
+  .clubs { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; }
+  .club { background:#1c1c1c; border:2px solid #333; padding:8px; cursor:pointer; display:flex; align-items:center; gap:8px;
+    font-family:inherit; color:#ccc; font-size:8px; line-height:1.4; text-align:left; }
+  .club:hover { border-color:#666; } .club.sel { border-color:#f2c500; color:#fff; }
+  .club canvas { image-rendering:pixelated; flex:0 0 auto; }
+  .btn { display:block; width:100%; margin-top:16px; padding:14px; cursor:pointer; background:#b5301f; color:#fff; border:0;
+    border-bottom:4px solid #7a1f12; font-family:inherit; font-size:12px; }
+  .btn:active { border-bottom-width:0; transform:translateY(4px); }
+  .btn.gray { background:#333; border-bottom-color:#111; }
+  .row { display:flex; gap:8px; }
+  input.code { flex:1; background:#000; border:2px solid #333; color:#f2c500; font-family:inherit; font-size:16px;
+    padding:12px; text-transform:uppercase; letter-spacing:4px; text-align:center; }
+  #codeBox { font-size:22px; color:#f2c500; letter-spacing:8px; text-align:center; margin:10px 0; }
+  .hidden { display:none; }
+  #hud { display:flex; justify-content:space-between; align-items:center; font-size:9px; margin-bottom:8px; gap:8px; flex-wrap:wrap; }
+  .hudSide { display:flex; align-items:center; gap:6px; }
+  .lifeDot { width:8px; height:8px; display:inline-block; margin-left:2px; }
+  #cv { width:100%; display:block; background:#000; image-rendering:pixelated; border:4px solid #444; touch-action:none; }
+  #banner { display:none; text-align:center; font-size:12px; line-height:1.8; padding:14px 8px; margin-top:10px; background:#1c1c1c; border:2px solid #333; }
+  #msg { font-size:9px; color:#e24b4a; text-align:center; min-height:14px; margin-top:6px; }
+  #controls { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:16px; }
+  .dpad { display:grid; grid-template-columns:repeat(3,52px); grid-template-rows:repeat(3,52px); gap:3px; }
+  .dpad button, #fire { background:#2a2a2a; border:0; border-bottom:4px solid #000; color:#e8e8e8; font-family:inherit; font-size:14px; cursor:pointer; touch-action:none; }
+  .dpad button:active, #fire:active { background:#444; border-bottom-width:0; transform:translateY(4px); }
+  #fire { width:96px; height:96px; border-radius:50%; background:#b5301f; border-bottom:5px solid #7a1f12; font-size:10px; }
+  .hint { font-size:8px; color:#666; margin-top:10px; line-height:1.8; text-align:center; }
+  @media (max-width:520px){ .dpad{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);} #fire{width:84px;height:84px;} }
+</style>
+</head>
+<body>
+
+<h1>TANK 1990<span>EKSTRAKLASA — DERBY ONLINE</span></h1>
+
+<!-- LOBBY -->
+<div class="panel" id="lobby">
+  <p class="label">WYBIERZ SWÓJ KLUB:</p>
+  <div class="clubs" id="pick"></div>
+  <button class="btn" id="createBtn">🏆 ZAŁÓŻ POKÓJ</button>
+  <p class="label">...ALBO DOŁĄCZ DO KUMPLA:</p>
+  <div class="row">
+    <input class="code" id="codeInput" maxlength="4" placeholder="KOD">
+    <button class="btn gray" id="joinBtn" style="width:auto;margin-top:0;padding:0 18px;">DOŁĄCZ</button>
+  </div>
+  <p id="msg"></p>
+</div>
+
+<!-- POCZEKALNIA HOSTA -->
+<div class="panel hidden" id="waiting">
+  <p class="label">POKÓJ UTWORZONY — PODAJ KOD KUMPLOWI:</p>
+  <div id="codeBox">----</div>
+  <p class="hint">CZEKAM NA DRUGIEGO GRACZA...<br>gdy dołączy, mecz startuje automatycznie</p>
+</div>
+
+<!-- GRA -->
+<div class="panel hidden" id="gameWrap">
+  <div id="hud">
+    <div class="hudSide"><span id="hudMeName"></span><span id="hudMeLives"></span></div>
+    <div class="hudSide"><span id="hudFoeLives"></span><span id="hudFoeName"></span></div>
+  </div>
+  <canvas id="cv" width="416" height="416"></canvas>
+  <div id="banner"></div>
+  <div id="controls">
+    <div class="dpad">
+      <span></span><button data-k="up">▲</button><span></span>
+      <button data-k="left">◀</button><span></span><button data-k="right">▶</button>
+      <span></span><button data-k="down">▼</button><span></span>
+    </div>
+    <button id="fire">OGIEŃ</button>
+  </div>
+  <p class="hint">STRZAŁKI / WASD — JAZDA &nbsp;•&nbsp; SPACJA — STRZAŁ</p>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// ---------- KLUBY (identyczne indeksy jak na serwerze) ----------
+const CLUBS = [
+  {n:"LEGIA",full:"Legia Warszawa",a:"#0a6b3c",b:"#ffffff",c:"#c8102e",L:"L",pat:"band"},
+  {n:"LECH",full:"Lech Poznań",a:"#1b4d9e",b:"#ffffff",c:"#1b4d9e",L:"L",pat:"halves"},
+  {n:"WISŁA",full:"Wisła Kraków",a:"#c8102e",b:"#ffffff",c:"#1b4d9e",L:"★",pat:"star"},
+  {n:"CRACOVIA",full:"Cracovia",a:"#c8102e",b:"#ffffff",c:"#c8102e",L:"C",pat:"stripesH"},
+  {n:"GÓRNIK",full:"Górnik Zabrze",a:"#12326e",b:"#ffffff",c:"#c8102e",L:"G",pat:"diag"},
+  {n:"RAKÓW",full:"Raków Częstochowa",a:"#d21f2b",b:"#ffffff",c:"#12326e",L:"R",pat:"halvesV"},
+  {n:"JAGIELLONIA",full:"Jagiellonia B-stok",a:"#f2c500",b:"#c8102e",c:"#c8102e",L:"J",pat:"halvesV"},
+  {n:"ŚLĄSK",full:"Śląsk Wrocław",a:"#0a7a3c",b:"#ffffff",c:"#0a7a3c",L:"Ś",pat:"stripesV"},
+  {n:"POGOŃ",full:"Pogoń Szczecin",a:"#12326e",b:"#ffffff",c:"#7a1f3d",L:"P",pat:"band"},
+  {n:"WIDZEW",full:"Widzew Łódź",a:"#c8102e",b:"#ffffff",c:"#c8102e",L:"W",pat:"plain"},
+  {n:"PIAST",full:"Piast Gliwice",a:"#1b4d9e",b:"#ffffff",c:"#c8102e",L:"P",pat:"diag"},
+  {n:"MOTOR",full:"Motor Lublin",a:"#f2c500",b:"#ffffff",c:"#12326e",L:"M",pat:"band"},
+];
+function drawCrest(ctx,x,y,s,club){
+  const u=s/16;
+  ctx.fillStyle=club.c;
+  ctx.fillRect(x+2*u,y+u,12*u,10*u); ctx.fillRect(x+3*u,y+11*u,10*u,2*u);
+  ctx.fillRect(x+5*u,y+13*u,6*u,u); ctx.fillRect(x+7*u,y+14*u,2*u,u);
+  const ix=x+3*u,iy=y+2*u,iw=10*u,ih=9*u;
+  ctx.fillStyle=club.a; ctx.fillRect(ix,iy,iw,ih);
+  ctx.fillRect(x+4*u,y+11*u,8*u,u); ctx.fillRect(x+6*u,y+12*u,4*u,u);
+  ctx.fillStyle=club.b;
+  if(club.pat==="band"){ ctx.fillRect(ix,iy+3*u,iw,3*u); ctx.fillStyle=(club.c==="#c8102e"||club.c==="#7a1f3d"||club.c==="#12326e")?club.c:"#c8102e"; ctx.fillRect(ix,iy+4*u,iw,u); }
+  else if(club.pat==="halves"){ ctx.fillRect(ix,iy,iw,Math.floor(ih/2)); }
+  else if(club.pat==="halvesV"){ ctx.fillRect(ix+iw/2,iy,iw/2,ih); }
+  else if(club.pat==="stripesH"){ for(let i=0;i<5;i+=2) ctx.fillRect(ix,iy+i*1.8*u,iw,1.8*u); }
+  else if(club.pat==="stripesV"){ ctx.fillRect(ix+3*u,iy,4*u,ih); }
+  else if(club.pat==="diag"){ for(let i=0;i<10;i++) ctx.fillRect(ix+i*u,iy+(8-i)*u*0.9,u,u*1.2); }
+  else if(club.pat==="star"){ const cx=x+8*u,cy=y+6*u;
+    ctx.fillRect(cx-u/2,cy-3*u,u,6*u); ctx.fillRect(cx-3*u,cy-u/2,6*u,u);
+    ctx.fillRect(cx-2*u,cy-2*u,u,u); ctx.fillRect(cx+u,cy-2*u,u,u);
+    ctx.fillRect(cx-2*u,cy+u,u,u); ctx.fillRect(cx+u,cy+u,u,u); }
+  if(club.pat!=="star"){
+    ctx.fillStyle=(club.pat==="band"||club.pat==="stripesH")?club.a:club.b;
+    if(club.pat==="stripesV") ctx.fillStyle=club.a;
+    ctx.font=`bold ${Math.floor(6*u)}px 'Press Start 2P', monospace`;
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    if(club.pat==="band"){ ctx.fillStyle=club.a; ctx.fillText(club.L,x+8*u,y+9.5*u); }
+    else ctx.fillText(club.L,x+8*u,y+6.5*u);
+  }
+}
+
+// ---------- LOBBY ----------
+let mySel=0, seat=null, myClubIdx=0, foeClubIdx=1;
+function renderPick(){
+  const p=document.getElementById('pick'); p.innerHTML='';
+  CLUBS.forEach((club,i)=>{
+    const b=document.createElement('button'); b.className='club'+(i===mySel?' sel':'');
+    const c=document.createElement('canvas'); c.width=32;c.height=32; c.style.width='32px';c.style.height='32px';
+    drawCrest(c.getContext('2d'),0,0,32,club); b.appendChild(c);
+    const s=document.createElement('span'); s.textContent=club.full; b.appendChild(s);
+    b.onclick=()=>{ mySel=i; renderPick(); };
+    p.appendChild(b);
+  });
+}
+renderPick();
+
+const socket = io();
+const $=id=>document.getElementById(id);
+
+$('createBtn').onclick=()=>socket.emit('createRoom',{club:mySel});
+$('joinBtn').onclick=()=>{
+  const code=$('codeInput').value.trim().toUpperCase();
+  if(code.length<4){ $('msg').textContent='WPISZ 4-ZNAKOWY KOD'; return; }
+  socket.emit('joinRoom',{code,club:mySel});
+};
+
+socket.on('roomCreated',({code,seat:s})=>{ seat=s; myClubIdx=mySel;
+  $('lobby').classList.add('hidden'); $('waiting').classList.remove('hidden'); $('codeBox').textContent=code; });
+socket.on('roomJoined',({seat:s})=>{ seat=s; myClubIdx=mySel; });
+socket.on('errorMsg',(m)=>{ $('msg').textContent=m.toUpperCase(); });
+socket.on('opponentLeft',()=>{ $('banner').style.display='block';
+  $('banner').style.borderColor='#333'; $('banner').style.color='#888';
+  $('banner').innerHTML='RYWAL OPUŚCIŁ GRĘ.<br><button class="btn gray" onclick="location.reload()">↺ WRÓĆ DO MENU</button>'; });
+
+socket.on('matchStart',({clubs})=>{
+  // ustal, który indeks to ja, a który rywal — z perspektywy siedzenia
+  myClubIdx  = clubs[seat];
+  foeClubIdx = clubs[seat==='p1'?'p2':'p1'];
+  $('lobby').classList.add('hidden'); $('waiting').classList.add('hidden');
+  $('gameWrap').classList.remove('hidden'); $('banner').style.display='none';
+  $('hudMeName').textContent=CLUBS[myClubIdx].n;  $('hudMeName').style.color=tint(CLUBS[myClubIdx].a);
+  $('hudFoeName').textContent=CLUBS[foeClubIdx].n; $('hudFoeName').style.color=tint(CLUBS[foeClubIdx].a);
+});
+function tint(a){ return a==='#f2c500'?'#f2c500':a; }
+
+// ---------- WYSYŁANIE INPUTU ----------
+const input={};
+function sendInput(){ socket.emit('input',{...input}); }
+const P1MAP={87:'up',83:'down',68:'right',65:'left',32:'fire',38:'up',40:'down',39:'right',37:'left'};
+addEventListener('keydown',e=>{ const k=P1MAP[e.keyCode]; if(k){ if(!input[k]){input[k]=1;sendInput();} e.preventDefault(); } });
+addEventListener('keyup',e=>{ const k=P1MAP[e.keyCode]; if(k){ input[k]=0; sendInput(); } });
+document.querySelectorAll('.dpad button').forEach(b=>{ const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();input[k]=1;sendInput();});
+  b.addEventListener('pointerup',()=>{input[k]=0;sendInput();});
+  b.addEventListener('pointerleave',()=>{input[k]=0;sendInput();});
+});
+const fb=$('fire');
+fb.addEventListener('pointerdown',e=>{e.preventDefault();input.fire=1;sendInput();});
+fb.addEventListener('pointerup',()=>{input.fire=0;sendInput();});
+
+// ---------- RENDER STANU Z SERWERA ----------
+const N=13,T=32,cv=$('cv'),ctx=cv.getContext('2d');
+const E={EMPTY:0,BRICK:1,STEEL:2,GRASS:3,BASE_ME:8,BASE_FOE:9};
+let latest=null, sparkAge={};
+
+socket.on('state',(st)=>{ latest=st; updateHud(st); if(st.over) showBanner(st); });
+
+function updateHud(st){
+  const my=CLUBS[myClubIdx], fo=CLUBS[foeClubIdx];
+  const meT = st.tanks[seat], foeT = st.tanks[seat==='p1'?'p2':'p1'];
+  $('hudMeLives').innerHTML = dots(meT.lives, my.a);
+  $('hudFoeLives').innerHTML = dots(foeT.lives, fo.a);
+}
+function dots(n,color){ return Array.from({length:3},(_,i)=>`<span class="lifeDot" style="background:${i<n?color:'#333'}"></span>`).join(''); }
+
+let bannerShown=false;
+function showBanner(st){
+  if(bannerShown) return; bannerShown=true;
+  const iWon = st.winner===seat;
+  const b=$('banner'); b.style.display='block';
+  b.style.borderColor=iWon?'#3fbf3f':'#b5301f'; b.style.color=iWon?'#3fbf3f':'#e24b4a';
+  const winClub = CLUBS[ st.winner===seat ? myClubIdx : foeClubIdx ].n;
+  b.innerHTML = (iWon?`GOOOL! ${CLUBS[myClubIdx].n} WYGRYWA!`:`PORAŻKA... ${CLUBS[foeClubIdx].n} TRIUMFUJE`)+
+    `<br><button class="btn" style="margin-top:12px" id="rematchBtn">⟳ REWANŻ</button>`;
+  $('rematchBtn').onclick=()=>{ bannerShown=false; b.style.display='none'; socket.emit('rematch'); };
+}
+socket.on('matchStart',()=>{ bannerShown=false; });
+
+function drawCell(map,r,c){
+  const v=map[r][c],x=c*T,y=r*T;
+  if(v===E.BRICK){ ctx.fillStyle="#b5301f"; ctx.fillRect(x,y,T,T);
+    ctx.fillStyle="#7a1f12"; ctx.fillRect(x,y+T/2-2,T,3); ctx.fillRect(x,y+T-3,T,3);
+    ctx.fillRect(x+T/2-2,y,3,T/2); ctx.fillRect(x+T/4-2,y+T/2,3,T/2); ctx.fillRect(x+3*T/4-1,y+T/2,3,T/2);
+    ctx.fillStyle="#d8583f"; ctx.fillRect(x,y,T,2); ctx.fillRect(x,y,2,T); }
+  else if(v===E.STEEL){ ctx.fillStyle="#9e9e9e"; ctx.fillRect(x,y,T,T);
+    ctx.fillStyle="#e8e8e8"; ctx.fillRect(x+3,y+3,T-6,T-6); ctx.fillStyle="#bdbdbd"; ctx.fillRect(x+8,y+8,T-16,T-16); }
+  else if(v===E.BASE_ME) drawCrest(ctx,x,y,T,CLUBS[ seat==='p1'?myClubIdx:foeClubIdx ]);   // dolna baza = p1
+  else if(v===E.BASE_FOE) drawCrest(ctx,x,y,T,CLUBS[ seat==='p1'?foeClubIdx:myClubIdx ]);  // górna baza = p2
+}
+function drawTank(t,club){
+  if(!t.alive) return;
+  if(t.blink>0 && Math.floor(t.blink/4)%2===0) return;
+  ctx.save(); ctx.translate(t.x+T/2,t.y+T/2); ctx.rotate([0,Math.PI,Math.PI/2,-Math.PI/2][t.d]);
+  ctx.fillStyle=club.c; ctx.fillRect(-14,-13,6,26); ctx.fillRect(8,-13,6,26);
+  ctx.fillStyle="#111"; for(let i=-12;i<12;i+=5){ ctx.fillRect(-13,i,4,2); ctx.fillRect(9,i,4,2); }
+  ctx.fillStyle=club.a; ctx.fillRect(-9,-11,18,22);
+  ctx.fillStyle=club.b; ctx.fillRect(-9,-11,18,3); ctx.fillRect(-2,-16,4,12);
+  ctx.fillStyle=club.a; ctx.beginPath(); ctx.arc(0,1,6,0,7); ctx.fill();
+  ctx.strokeStyle=club.b; ctx.lineWidth=2; ctx.stroke(); ctx.restore();
+}
+function render(){
+  requestAnimationFrame(render);
+  if(!latest){ ctx.fillStyle="#000"; ctx.fillRect(0,0,N*T,N*T); return; }
+  const st=latest, map=st.map;
+  ctx.fillStyle="#000"; ctx.fillRect(0,0,N*T,N*T);
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++) if(map[r][c]!==E.GRASS) drawCell(map,r,c);
+  // czołgi: mój i rywala wg siedzenia
+  const meT=st.tanks[seat], foeT=st.tanks[seat==='p1'?'p2':'p1'];
+  drawTank(meT,CLUBS[myClubIdx]); drawTank(foeT,CLUBS[foeClubIdx]);
+  ctx.fillStyle="#ffd23f"; st.bullets.forEach(b=>ctx.fillRect(b.x-2,b.y-2,5,5));
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++) if(map[r][c]===E.GRASS){ const x=c*T,y=r*T;
+    ctx.fillStyle="#2e8b2e"; for(let i=0;i<4;i++)for(let j=0;j<4;j++) if((i+j)%2===0) ctx.fillRect(x+i*8,y+j*8,8,8);
+    ctx.fillStyle="#3fbf3f"; for(let i=0;i<4;i++)for(let j=0;j<4;j++) if((i+j)%2===1) ctx.fillRect(x+i*8+2,y+j*8+2,4,4); }
+  // iskry
+  st.sparks.forEach(s=>{ const R=s.big?6+s.f*1.4:3+s.f;
+    ctx.fillStyle=s.f%2?"#ffd23f":"#ff6b35"; ctx.beginPath(); ctx.arc(s.x,s.y,R,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.fillRect(s.x-R,s.y-1,R*2,2); ctx.fillRect(s.x-1,s.y-R,2,R*2); });
+}
+render();
+</script>
+</body>
+</html>
